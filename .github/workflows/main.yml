@@ -25,10 +25,11 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Debug APK
+        working-directory: emperor-proxy-android
         run: gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: emperor-proxy-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: emperor-proxy-android/app/build/outputs/apk/debug/app-debug.apk
