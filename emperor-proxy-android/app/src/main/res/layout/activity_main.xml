@@ -12,17 +12,28 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="皇帝 - HTTP / HTTPS Proxy"
-            android:textSize="22sp"
+            android:text="皇帝 - Proxy &amp; Điều khiển từ xa"
+            android:textSize="21sp"
             android:textStyle="bold"
-            android:layout_marginBottom="16dp" />
+            android:layout_marginBottom="14dp" />
 
         <TextView
-            android:id="@+id/tvStatus"
+            android:id="@+id/tvWebStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Trạng thái: Đang tắt"
-            android:textSize="16sp"
+            android:text="Web điều khiển (cổng 8081): Đang tắt"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:padding="12dp"
+            android:background="#FFF8DC"
+            android:layout_marginBottom="10dp" />
+
+        <TextView
+            android:id="@+id/tvProxyStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Proxy HTTP/HTTPS: Đang tắt"
+            android:textSize="15sp"
             android:textStyle="bold"
             android:padding="12dp"
             android:background="#EEEEEE"
@@ -31,7 +42,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Cổng (Port):"
+            android:text="Cổng Proxy (mặc định 8080):"
             android:textSize="14sp" />
 
         <EditText
@@ -41,20 +52,28 @@
             android:inputType="number"
             android:text="8080"
             android:hint="8080"
-            android:layout_marginBottom="16dp" />
+            android:layout_marginBottom="14dp" />
 
         <Button
-            android:id="@+id/btnToggle"
+            android:id="@+id/btnToggleProxy"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="54dp"
             android:text="BẬT PROXY"
             android:textSize="16sp"
+            android:layout_marginBottom="10dp" />
+
+        <Button
+            android:id="@+id/btnToggleService"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="BẬT WEB ĐIỀU KHIỂN 24/7"
+            android:textSize="14sp"
             android:layout_marginBottom="20dp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Địa chỉ IP của điện thoại (nhập vào máy tính):"
+            android:text="Mở link này trên Laptop để bật/tắt Proxy từ xa:"
             android:textStyle="bold"
             android:layout_marginBottom="8dp" />
 
@@ -63,11 +82,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Đang tìm IP..."
-            android:textSize="15sp"
+            android:textSize="14sp"
             android:padding="12dp"
             android:background="#F5F5F5"
             android:textIsSelectable="true"
-            android:layout_marginBottom="16dp" />
+            android:layout_marginBottom="14dp" />
 
         <Button
             android:id="@+id/btnRefreshIp"

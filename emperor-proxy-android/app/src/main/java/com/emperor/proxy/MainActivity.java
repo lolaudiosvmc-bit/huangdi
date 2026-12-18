@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -14,67 +16,102 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
-import java.net.Inet4Address;
-import java.net.InetAddress;
-import java.net.NetworkInterface;
-import java.util.Collections;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
-    private TextView tvStatus;
+    private TextView tvWebStatus;
+    private TextView tvProxyStatus;
     private TextView tvIpList;
     private EditText etPort;
-    private Button btnToggle;
+    private Button btnToggleProxy;
+    private Button btnToggleService;
     private Button btnRefreshIp;
+
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final Runnable uiRefresher = new Runnable() {
+        @Override
+        public void run() {
+            updateUi();
+            uiHandler.postDelayed(this, 1500);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        tvStatus = findViewById(R.id.tvStatus);
+        tvWebStatus = findViewById(R.id.tvWebStatus);
+        tvProxyStatus = findViewById(R.id.tvProxyStatus);
         tvIpList = findViewById(R.id.tvIpList);
         etPort = findViewById(R.id.etPort);
-        btnToggle = findViewById(R.id.btnToggle);
+        btnToggleProxy = findViewById(R.id.btnToggleProxy);
+        btnToggleService = findViewById(R.id.btnToggleService);
         btnRefreshIp = findViewById(R.id.btnRefreshIp);
 
+        etPort.setText(String.valueOf(ProxyService.currentPort));
         requestNotificationPermission();
-        updateUi();
-        refreshIps();
 
-        btnToggle.setOnClickListener(v -> {
-            if (ProxyService.isRunning) {
-                stopService(new Intent(this, ProxyService.class));
-                ProxyService.isRunning = false;
-                updateUi();
+        // Automatically start Web Control Service when opening app
+        if (!ProxyService.isServiceRunning) {
+            sendServiceCommand(ProxyService.ACTION_START_SERVICE, ProxyService.currentPort);
+        }
+
+        btnToggleProxy.setOnClickListener(v -> {
+            if (ProxyService.isProxyRunning) {
+                sendServiceCommand(ProxyService.ACTION_STOP_PROXY, ProxyService.currentPort);
             } else {
-                String portStr = etPort.getText().toString().trim();
-                int port = 8080;
-                try {
-                    port = Integer.parseInt(portStr);
-                    if (port < 1024 || port > 65535) {
-                        Toast.makeText(this, "Cổng phải từ 1024 đến 65535", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                } catch (NumberFormatException e) {
-                    Toast.makeText(this, "Cổng không hợp lệ", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-
-                Intent serviceIntent = new Intent(this, ProxyService.class);
-                serviceIntent.putExtra(ProxyService.EXTRA_PORT, port);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(serviceIntent);
-                } else {
-                    startService(serviceIntent);
-                }
-                ProxyService.isRunning = true;
-                ProxyService.currentPort = port;
-                updateUi();
+                int port = parsePortInput();
+                if (port == -1) return;
+                sendServiceCommand(ProxyService.ACTION_START_PROXY, port);
             }
+            uiHandler.postDelayed(this::updateUi, 300);
+        });
+
+        btnToggleService.setOnClickListener(v -> {
+            if (ProxyService.isServiceRunning) {
+                stopService(new Intent(this, ProxyService.class));
+                ProxyService.isServiceRunning = false;
+                ProxyService.isProxyRunning = false;
+            } else {
+                int port = parsePortInput();
+                if (port == -1) port = 8080;
+                sendServiceCommand(ProxyService.ACTION_START_SERVICE, port);
+            }
+            uiHandler.postDelayed(this::updateUi, 300);
         });
 
         btnRefreshIp.setOnClickListener(v -> refreshIps());
+    }
+
+    private int parsePortInput() {
+        String portStr = etPort.getText().toString().trim();
+        try {
+            int port = Integer.parseInt(portStr);
+            if (port < 1024 || port > 65535) {
+                Toast.makeText(this, "Cổng phải từ 1024 đến 65535", Toast.LENGTH_SHORT).show();
+                return -1;
+            }
+            if (port == ProxyService.WEB_PORT) {
+                Toast.makeText(this, "Cổng 8081 dành cho Web điều khiển, hãy chọn cổng khác", Toast.LENGTH_SHORT).show();
+                return -1;
+            }
+            return port;
+        } catch (NumberFormatException e) {
+            Toast.makeText(this, "Cổng không hợp lệ", Toast.LENGTH_SHORT).show();
+            return -1;
+        }
+    }
+
+    private void sendServiceCommand(String action, int port) {
+        Intent serviceIntent = new Intent(this, ProxyService.class);
+        serviceIntent.setAction(action);
+        serviceIntent.putExtra(ProxyService.EXTRA_PORT, port);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent);
+        } else {
+            startService(serviceIntent);
+        }
     }
 
     @Override
@@ -82,40 +119,47 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         updateUi();
         refreshIps();
+        uiHandler.post(uiRefresher);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        uiHandler.removeCallbacks(uiRefresher);
     }
 
     private void updateUi() {
-        if (ProxyService.isRunning) {
-            tvStatus.setText("Trạng thái: ĐANG CHẠY (Cổng " + ProxyService.currentPort + ")");
-            btnToggle.setText("TẮT PROXY");
+        if (ProxyService.isServiceRunning) {
+            tvWebStatus.setText("Web điều khiển (cổng " + ProxyService.WEB_PORT + "): ĐANG CHẠY 24/7");
+            btnToggleService.setText("TẮT HẲN WEB ĐIỀU KHIỂN");
+        } else {
+            tvWebStatus.setText("Web điều khiển (cổng " + ProxyService.WEB_PORT + "): Đang tắt");
+            btnToggleService.setText("BẬT WEB ĐIỀU KHIỂN 24/7");
+        }
+
+        if (ProxyService.isProxyRunning) {
+            tvProxyStatus.setText("Proxy HTTP/HTTPS: ĐANG BẬT (Cổng " + ProxyService.currentPort + ")");
+            btnToggleProxy.setText("TẮT PROXY");
             etPort.setEnabled(false);
         } else {
-            tvStatus.setText("Trạng thái: Đang tắt");
-            btnToggle.setText("BẬT PROXY");
+            tvProxyStatus.setText("Proxy HTTP/HTTPS: Đang tắt");
+            btnToggleProxy.setText("BẬT PROXY");
             etPort.setEnabled(true);
         }
     }
 
     private void refreshIps() {
-        StringBuilder sb = new StringBuilder();
-        try {
-            List<NetworkInterface> interfaces = Collections.list(NetworkInterface.getNetworkInterfaces());
-            for (NetworkInterface intf : interfaces) {
-                if (!intf.isUp() || intf.isLoopback()) continue;
-                List<InetAddress> addrs = Collections.list(intf.getInetAddresses());
-                for (InetAddress addr : addrs) {
-                    if (!addr.isLoopbackAddress() && addr instanceof Inet4Address) {
-                        sb.append(intf.getName()).append(": ").append(addr.getHostAddress()).append("\n");
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        if (sb.length() == 0) {
+        List<String> rawIps = NetworkUtils.getRawIpv4List();
+        if (rawIps.isEmpty()) {
             tvIpList.setText("Chưa kết nối Wi-Fi hoặc Hotspot.");
-        } else {
-            tvIpList.setText(sb.toString().trim());
+            return;
         }
+        StringBuilder sb = new StringBuilder();
+        for (String ip : rawIps) {
+            sb.append("Web: http://").append(ip).append(":").append(ProxyService.WEB_PORT).append("\n");
+            sb.append("Proxy: ").append(ip).append(":").append(ProxyService.currentPort).append("\n\n");
+        }
+        tvIpList.setText(sb.toString().trim());
     }
 
     private void requestNotificationPermission() {

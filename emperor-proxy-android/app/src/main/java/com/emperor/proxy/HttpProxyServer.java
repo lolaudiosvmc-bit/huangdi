@@ -75,7 +75,6 @@ public class HttpProxyServer {
             String target = parts[1];
             String version = parts[2];
 
-            // Read all headers
             StringBuilder headers = new StringBuilder();
             String hostHeader = null;
             String line;
@@ -195,7 +194,6 @@ public class HttpProxyServer {
 
     private String readLine(InputStream in) throws IOException {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        int prev = -1;
         int curr;
         while ((curr = in.read()) != -1) {
             if (curr == '\n') {
@@ -207,7 +205,6 @@ public class HttpProxyServer {
                 return new String(bytes, 0, len, StandardCharsets.ISO_8859_1);
             }
             baos.write(curr);
-            prev = curr;
         }
         if (baos.size() == 0) return null;
         return baos.toString(StandardCharsets.ISO_8859_1.name());
